@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from db.base import Base
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -17,6 +17,11 @@ class PrivateDocument(Base):
     mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
     encrypted_filepath: Mapped[str] = mapped_column(String(255), nullable=False)
     wrapped_key: Mapped[str] = mapped_column(Text, nullable=False)
+    is_signed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    signed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    signature_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

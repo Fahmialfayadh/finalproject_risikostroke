@@ -1,10 +1,7 @@
-import stroke_calc
-import time
-
 try:
     import stroke_calc
     _calc = stroke_calc.calc
-except ImportError:
+except (ImportError, AttributeError):
     from stroke_model_backup import calc as _calc
 
 # udah pake rust

@@ -1,0 +1,273 @@
+{% extends "_share_base.html" %}
+{% block share_content %}
+
+<div class="page-head">
+    <div>
+        {% if back_url is defined and back_url %}
+        <a href="{{ back_url }}" class="back-link">&larr; {{ back_label }}</a>
+        {% endif %}
+        <h2>Verifikasi Tanda Tangan Digital PDF</h2>
+        <p>Periksa keaslian, integritas isi (SHA-256), cakupan ByteRange, dan kecocokan kunci publik RSA-2048 dari tanda tangan yang tersemat di dalam berkas PDF.</p>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert alert--error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="panel" aria-labelledby="verify-upload-heading">
+    <details {{ 'open' if report is none else '' }}>
+        <summary class="panel-head" style="list-style: none; cursor: pointer;">
+            <span id="verify-upload-heading" class="panel-title">
+                {{ 'Verifikasi Berkas PDF Lain' if report is not none else 'Unggah Dokumen PDF untuk Diverifikasi' }}
+            </span>
+            <span class="panel-meta">{{ 'Klik untuk unggah berkas lain' if report is not none else 'Maks. 10 MB · PKCS#7' }}</span>
+        </summary>
+        <div class="panel-body">
+            <form method="POST" action="/share/verify" enctype="multipart/form-data" class="stack-sm">
+                <div class="share-grid-2">
+                    <div class="stack-sm">
+                        <div>
+                            <label for="verify-pdf-file" class="field-label">Berkas PDF yang Akan Diverifikasi</label>
+                            <input id="verify-pdf-file" type="file" name="pdf_file" accept=".pdf,application/pdf" required class="input-control input-control--file">
+                        </div>
+
+                        <div>
+                            <label for="expected-user" class="field-label">Cocokkan dengan Akun Terdaftar (Opsional)</label>
+                            <select id="expected-user" name="expected_user_id" class="input-control" style="width: 100%;">
+                                <option value="">Otomatis cocokkan ke seluruh akun terdaftar di sistem</option>
+                                {% for u in all_users %}
+                                <option value="{{ u.id }}">{{ u.username }} (RSA-2048 Aktif)</option>
+                                {% endfor %}
+                            </select>
+                            <p class="field-hint" style="margin-top: 0.25rem;">
+                                Jika dibiarkan otomatis, sistem tetap mencocokkan kunci publik pada PDF terhadap seluruh pengguna terdaftar di database.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="stack-sm">
+                        <div>
+                            <label for="verify-pub-file" class="field-label">Atau Unggah Public Key Pembanding (.pem, Opsional)</label>
+                            <input id="verify-pub-file" type="file" name="public_key_file" accept=".pem,.pub,.txt" class="input-control input-control--file">
+                        </div>
+                        <div>
+                            <label for="verify-pub-text" class="field-label">Atau Tempel Public Key (.pem, Opsional)</label>
+                            <textarea id="verify-pub-text" name="public_key_text" rows="2" class="mono-textarea" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="inline-bar" style="justify-content: flex-end;">
+                    <button type="submit" class="btn btn--primary">Verifikasi Tanda Tangan PDF</button>
+                </div>
+            </form>
+        </div>
+    </details>
+</section>
+
+{% if report is not none %}
+    {% if not report.is_valid_pdf %}
+    <div class="alert alert--error" role="alert">
+        <div>
+            <strong>PDF Tidak Valid.</strong>
+            {{ report.error or 'Berkas gagal dibaca sebagai dokumen PDF.' }}
+        </div>
+    </div>
+    {% elif not report.has_signatures %}
+    <div class="alert alert--info" role="status">
+        <div>
+            <strong>Tidak Ditemukan Tanda Tangan Digital.</strong>
+            Berkas <strong>{{ verified_filename }}</strong> adalah PDF valid ({{ report.page_count }} halaman), namun tidak memiliki tanda tangan digital tersemat (<span class="cell-mono">/FT /Sig</span>).
+        </div>
+        {% if sign_url is defined and sign_url %}
+        <a href="{{ sign_url }}" class="btn btn--sm btn--primary">Tanda Tangani Sekarang</a>
+        {% endif %}
+    </div>
+    {% elif report.all_valid %}
+    <div class="alert alert--success" role="status">
+        <div>
+            <strong>TANDA TANGAN DIGITAL VALID.</strong>
+            Integritas dokumen terjaga penuh, hash SHA-256 cocok, dan verifikasi matematis RSA PKCS#1 v1.5 berhasil untuk seluruh {{ report.signatures|length }} tanda tangan pada <strong>{{ verified_filename }}</strong>.
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert--error" role="alert">
+        <div>
+            <strong>VERIFIKASI GAGAL — TANDA TANGAN TIDAK VALID ATAU DOKUMEN TELAH DIUBAH.</strong>
+            Periksa rincian anomali kriptografi di bawah ini untuk berkas <strong>{{ verified_filename }}</strong>.
+        </div>
+    </div>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="doc-summary-heading">
+        <div class="panel-head">
+            <h3 id="doc-summary-heading" class="panel-title">Ringkasan Berkas PDF</h3>
+            <div class="inline-bar">
+                {% if view_url is defined and view_url %}
+                <a href="{{ view_url }}" target="_blank" class="btn btn--sm btn--secondary">Buka PDF</a>
+                {% endif %}
+                {% if download_url is defined and download_url %}
+                <a href="{{ download_url }}" class="btn btn--sm btn--primary">Unduh PDF Tertandatangani</a>
+                {% endif %}
+                {% if sign_url is defined and sign_url %}
+                <a href="{{ sign_url }}" class="btn btn--sm btn--secondary">Tambah Tanda Tangan</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="panel-body">
+            <table class="kv-table">
+                <tr>
+                    <th>Nama Berkas</th>
+                    <td class="cell-strong">{{ verified_filename }}</td>
+                </tr>
+                {% if source_label is defined and source_label %}
+                <tr>
+                    <th>Sumber</th>
+                    <td>{{ source_label }}</td>
+                </tr>
+                {% endif %}
+                {% if expected_label is defined and expected_label %}
+                <tr>
+                    <th>Kunci Pembanding</th>
+                    <td>{{ expected_label }}</td>
+                </tr>
+                {% endif %}
+                <tr>
+                    <th>Ukuran &amp; Halaman</th>
+                    <td class="cell-num">{{ '%.1f KB'|format(report.pdf_size_bytes / 1024) }} &middot; {{ report.page_count }} halaman</td>
+                </tr>
+                <tr>
+                    <th>SHA-256 Berkas Utuh</th>
+                    <td class="cell-mono">{{ report.file_sha256 }}</td>
+                </tr>
+            </table>
+        </div>
+    </section>
+
+    {% for sig in report.signatures %}
+    <section class="panel" aria-labelledby="sig-{{ loop.index }}-heading">
+        <div class="panel-head">
+            <h3 id="sig-{{ loop.index }}-heading" class="panel-title">
+                Tanda Tangan #{{ loop.index }}: {{ sig.signer_name }}
+                <span class="badge {{ 'badge--approved' if sig.overall_valid else 'badge--revoked' }}">
+                    {{ 'VALID' if sig.overall_valid else 'TIDAK VALID' }}
+                </span>
+            </h3>
+            <span class="panel-meta cell-mono">{{ sig.subfilter or '/adbe.pkcs7.detached' }}</span>
+        </div>
+
+        <div class="panel-body stack-sm">
+            {% if sig.errors %}
+            <div class="alert alert--error" style="margin-bottom: 0;">
+                <div>
+                    <strong>Temuan Kegagalan:</strong>
+                    <ul style="margin: 0.35rem 0 0 1.1rem; padding: 0;">
+                        {% for e in sig.errors %}
+                        <li>{{ e }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if sig.warnings %}
+            <div class="alert alert--info" style="margin-bottom: 0;">
+                <div>
+                    {% for w in sig.warnings %}
+                    <div>{{ w }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <ul class="check-list">
+                <li class="check-item {{ 'check-item--pass' if sig.byte_range_valid else 'check-item--fail' }}">
+                    <span>Struktur /ByteRange</span>
+                    <strong>{{ 'LULUS' if sig.byte_range_valid else 'GAGAL' }}</strong>
+                </li>
+                <li class="check-item {{ 'check-item--pass' if sig.covers_whole_document else ('check-item--warn' if sig.warnings and not sig.errors else 'check-item--fail') }}">
+                    <span>Cakupan Seluruh PDF</span>
+                    <strong>{{ 'PENUH' if sig.covers_whole_document else ('REVISI LANJUTAN' if sig.warnings and not sig.errors else 'TERPOTONG') }}</strong>
+                </li>
+                <li class="check-item {{ 'check-item--pass' if sig.digest_matches else 'check-item--fail' }}">
+                    <span>Integritas Hash {{ sig.digest_algorithm }}</span>
+                    <strong>{{ 'COCOK' if sig.digest_matches else 'BERBEDA' }}</strong>
+                </li>
+                <li class="check-item {{ 'check-item--pass' if sig.signature_valid else 'check-item--fail' }}">
+                    <span>Verifikasi RSA PKCS#1 v1.5</span>
+                    <strong>{{ 'VALID' if sig.signature_valid else 'GAGAL' }}</strong>
+                </li>
+                <li class="check-item {{ 'check-item--pass' if sig.matched_username else 'check-item--warn' }}">
+                    <span>Kunci Terdaftar di Sistem</span>
+                    <strong>{{ sig.matched_username if sig.matched_username else 'Tidak Terdaftar' }}</strong>
+                </li>
+                {% if sig.expected_key_matched is not none %}
+                <li class="check-item {{ 'check-item--pass' if sig.expected_key_matched else 'check-item--fail' }}">
+                    <span>Cocok Kunci Pembanding</span>
+                    <strong>{{ 'COCOK' if sig.expected_key_matched else 'TIDAK COCOK' }}</strong>
+                </li>
+                {% endif %}
+            </ul>
+
+            <table class="kv-table">
+                <tr>
+                    <th>Field Tanda Tangan</th>
+                    <td class="cell-mono">{{ sig.field_name }}</td>
+                </tr>
+                <tr>
+                    <th>Identitas Penandatangan</th>
+                    <td>
+                        <strong>{{ sig.signer_name }}</strong>
+                        {% if sig.matched_username %}
+                        &mdash; <span class="badge badge--approved">Terverifikasi sebagai akun: {{ sig.matched_username }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                <tr>
+                    <th>Alasan (/Reason)</th>
+                    <td>{{ sig.reason }}</td>
+                </tr>
+                <tr>
+                    <th>Lokasi (/Location)</th>
+                    <td>{{ sig.location }}</td>
+                </tr>
+                <tr>
+                    <th>Waktu Tanda Tangan</th>
+                    <td class="cell-num">{{ sig.cms_signing_time or sig.pdf_signing_time }}</td>
+                </tr>
+                <tr>
+                    <th>Rentang Byte (/ByteRange)</th>
+                    <td class="cell-mono">{{ sig.byte_range }}</td>
+                </tr>
+                <tr>
+                    <th>Hash Dokumen Terhitung ({{ sig.digest_algorithm }})</th>
+                    <td class="cell-mono">{{ sig.document_digest_hex or '-' }}</td>
+                </tr>
+                <tr>
+                    <th>Hash pada PKCS#7 messageDigest</th>
+                    <td class="cell-mono">{{ sig.embedded_digest_hex or '-' }}</td>
+                </tr>
+                <tr>
+                    <th>Subjek Sertifikat X.509</th>
+                    <td class="cell-mono">{{ sig.cert_subject or '-' }}</td>
+                </tr>
+                <tr>
+                    <th>Nomor Seri &amp; Masa Berlaku</th>
+                    <td class="cell-mono">Serial: {{ sig.cert_serial_hex or '-' }} &middot; {{ sig.cert_not_before }} s/d {{ sig.cert_not_after }}</td>
+                </tr>
+                <tr>
+                    <th>Fingerprint Sertifikat (SHA-256)</th>
+                    <td class="cell-mono">{{ sig.cert_fingerprint or '-' }}</td>
+                </tr>
+                <tr>
+                    <th>Validitas Self-Signed Sertifikat</th>
+                    <td>{{ 'Valid (ditandatangani kunci privat pemilik)' if sig.cert_self_signed_valid else 'Tidak valid / bukan self-signed' }}</td>
+                </tr>
+            </table>
+        </div>
+    </section>
+    {% endfor %}
+{% endif %}
+
+{% endblock %}

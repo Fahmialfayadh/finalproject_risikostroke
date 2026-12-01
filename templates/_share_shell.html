@@ -1,9 +1,14 @@
 <div class="share-shell">
     <div class="subnav-row">
         <nav class="subnav" aria-label="Navigasi berbagi data">
+            {% if session.get("user_id") %}
             <a href="/share" class="subnav-link {{ 'is-active' if active_tab == 'access' else '' }}">Berbagi Akses</a>
             <a href="/share/documents" class="subnav-link {{ 'is-active' if active_tab == 'documents' else '' }}">Dokumen &amp; Gambar</a>
+            <a href="/share/verify" class="subnav-link {{ 'is-active' if active_tab == 'verify' else '' }}">Verifikasi PDF</a>
             <a href="/share/keys" class="subnav-link {{ 'is-active' if active_tab == 'keys' else '' }}">Kunci RSA (.pem)</a>
+            {% else %}
+            <a href="/share/verify" class="subnav-link is-active">Verifikasi PDF</a>
+            {% endif %}
         </nav>
 
         {% if user is defined and user %}
@@ -645,6 +650,114 @@ footer.disclaimer--compact {
     font-size: 0.84rem;
     color: #475569;
     line-height: 1.5;
+}
+
+/* Digital Signature & Verification Controls */
+.checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+    color: #1e293b;
+    cursor: pointer;
+    line-height: 1.4;
+}
+
+.checkbox-row input[type="checkbox"] {
+    margin-top: 0.15rem;
+    accent-color: #2563eb;
+}
+
+.sub-box {
+    padding: 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.badge--neutral {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.check-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.5rem;
+}
+
+.check-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 0.8rem;
+}
+
+.check-item--pass {
+    border-color: #a7f3d0;
+    background: #f0fdf4;
+    color: #065f46;
+}
+
+.check-item--fail {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.check-item--warn {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.kv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+
+.kv-table th {
+    width: 210px;
+    text-align: left;
+    padding: 0.45rem 0.75rem;
+    color: #475569;
+    font-weight: 600;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+}
+
+.kv-table td {
+    padding: 0.45rem 0.75rem;
+    color: #0f172a;
+    border-bottom: 1px solid #f1f5f9;
+    word-break: break-word;
+}
+
+.kv-table tr:last-child th,
+.kv-table tr:last-child td {
+    border-bottom: none;
+}
+
+.back-link {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #2563eb;
+    text-decoration: none;
+    margin-bottom: 0.3rem;
+}
+
+.back-link:hover {
+    text-decoration: underline;
 }
 
 @media (max-width: 860px) {

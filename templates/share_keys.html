@@ -4,7 +4,7 @@
 <div class="page-head">
     <div>
         <h2>Kunci Asimetris (RSA-2048)</h2>
-        <p>Public key disimpan di sistem untuk enkripsi kunci akses; private key (.pem) disimpan di perangkat Anda.</p>
+        <p>Public key disimpan di sistem untuk enkripsi kunci akses &amp; verifikasi tanda tangan PDF; private key (.pem) disimpan di perangkat Anda.</p>
     </div>
     <span class="badge {{ 'badge--approved' if user.public_key else 'badge--pending' }}">
         {{ 'Public Key Aktif' if user.public_key else 'Belum Ada Kunci' }}
@@ -17,7 +17,12 @@
         <strong>File private_key.pem siap diunduh.</strong>
         Simpan di perangkat Anda sekarang karena file ini hanya tersedia satu kali.
     </div>
-    <a href="/share/keys/download" class="btn btn--sm btn--primary">Unduh private_key.pem</a>
+    <div class="inline-bar">
+        <a href="/share/keys/download" class="btn btn--sm btn--primary">Unduh private_key.pem</a>
+        {% if has_pending_cert %}
+        <a href="/share/keys/certificate" class="btn btn--sm btn--secondary">Unduh Sertifikat X.509 (.crt)</a>
+        {% endif %}
+    </div>
 </div>
 {% endif %}
 

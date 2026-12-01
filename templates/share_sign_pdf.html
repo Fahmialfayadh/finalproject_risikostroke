@@ -1,0 +1,165 @@
+{% extends "_share_base.html" %}
+{% block share_content %}
+
+<div class="page-head">
+    <div>
+        <a href="/share/documents" class="back-link">&larr; Kembali ke Dokumen &amp; Gambar</a>
+        <h2>Tanda Tangani PDF: {{ doc.filename }}</h2>
+        <p>Tanda tangan digital RSASSA-PKCS1-v1_5 (SHA-256) akan disematkan langsung di dalam PDF dengan standar ISO 32000-1 (adbe.pkcs7.detached).</p>
+    </div>
+    {% if existing_report and existing_report.has_signatures %}
+    <span class="badge {{ 'badge--approved' if existing_report.all_valid else 'badge--revoked' }}">
+        {{ existing_report.signatures|length }} Tanda Tangan Tersemat
+    </span>
+    {% else %}
+    <span class="badge badge--pending">Belum Ditandatangani</span>
+    {% endif %}
+</div>
+
+{% if error %}
+<div class="alert alert--error" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if has_pending_pem %}
+<div class="alert alert--info" role="status">
+    <div>
+        <strong>File private_key.pem baru siap diunduh.</strong>
+        Simpan di perangkat Anda sekarang. Anda juga dapat langsung menggunakannya untuk menandatangani PDF di bawah ini.
+    </div>
+    <a href="/share/keys/download" class="btn btn--sm btn--primary">Unduh private_key.pem</a>
+</div>
+{% endif %}
+
+<div class="share-grid-2">
+    <section class="panel" aria-labelledby="sign-form-heading">
+        <div class="panel-head">
+            <h3 id="sign-form-heading" class="panel-title">Penandatanganan Digital</h3>
+            <span class="panel-meta">RSA-2048 &middot; PKCS#7</span>
+        </div>
+        <div class="panel-body">
+            {% if not user.public_key %}
+            <div class="stack-sm">
+                <p class="field-hint">
+                    Akun <strong>{{ user.username }}</strong> belum memiliki pasangan kunci RSA-2048.
+                    Bangkitkan pasangan kunci terlebih dahulu agar Anda dapat menandatangani PDF secara digital.
+                </p>
+                <form method="POST" action="/share/keys/generate">
+                    <input type="hidden" name="next" value="/share/documents/{{ doc.id }}/sign">
+                    <button type="submit" class="btn btn--primary">Generate Pasangan Kunci RSA-2048 Sekarang</button>
+                </form>
+                <p class="field-hint">
+                    Public key akan disimpan di database untuk verifikasi identitas Anda, sedangkan Private Key (.pem) hanya diunduh ke perangkat Anda.
+                </p>
+            </div>
+            {% else %}
+            <form method="POST" action="/share/documents/{{ doc.id }}/sign" enctype="multipart/form-data" class="stack-sm">
+                {% if has_pending_pem %}
+                <div class="sub-box">
+                    <label class="checkbox-row">
+                        <input type="checkbox" name="use_session_key" value="1" checked>
+                        <span><strong>Gunakan Private Key dari sesi ini</strong> (yang baru saja dibangkitkan)</span>
+                    </label>
+                </div>
+                {% endif %}
+
+                <div>
+                    <label for="sign-pem-file" class="field-label">Unggah File Private Key (.pem) Pemilik</label>
+                    <input id="sign-pem-file" type="file" name="private_key_file" accept=".pem,.txt" class="input-control input-control--file">
+                </div>
+
+                <div>
+                    <label for="sign-pem-text" class="field-label">Atau tempel isi Private Key (.pem)</label>
+                    <textarea id="sign-pem-text" name="private_key_text" rows="3" class="mono-textarea" placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea>
+                    <p class="field-hint" style="margin-top: 0.25rem;">
+                        Sistem akan mencocokkan private key dengan public key terdaftar milik <strong>{{ user.username }}</strong> dan tidak pernah menyimpannya di server.
+                    </p>
+                </div>
+
+                <div>
+                    <label for="sign-reason" class="field-label">Alasan Penandatanganan (/Reason)</label>
+                    <input id="sign-reason" type="text" name="reason" value="{{ request.form.get('reason', 'Dokumen Medis Risiko Stroke Terverifikasi') }}" maxlength="255" class="input-control" style="width: 100%;">
+                </div>
+
+                <div>
+                    <label for="sign-location" class="field-label">Lokasi (/Location)</label>
+                    <input id="sign-location" type="text" name="location" value="{{ request.form.get('location', 'Stroke Risk Calculator Web App') }}" maxlength="120" class="input-control" style="width: 100%;">
+                </div>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" name="visible_stamp" value="1" checked>
+                    <span>Sematkan stempel visual tanda tangan di sudut kanan bawah halaman pertama PDF</span>
+                </label>
+
+                <div class="inline-bar" style="justify-content: flex-end; margin-top: 0.25rem;">
+                    <a href="/share/documents" class="btn btn--secondary">Batal</a>
+                    <button type="submit" class="btn btn--primary">Tanda Tangani &amp; Sematkan ke PDF</button>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="stack-sm">
+        <section class="panel" aria-labelledby="doc-info-heading">
+            <div class="panel-head">
+                <h3 id="doc-info-heading" class="panel-title">Informasi Dokumen</h3>
+                <div class="inline-bar">
+                    <a href="/share/documents/{{ doc.id }}" target="_blank" class="link-action">Lihat PDF</a>
+                    <a href="/share/documents/{{ doc.id }}?download=1" class="link-action">Unduh</a>
+                </div>
+            </div>
+            <div class="panel-body">
+                <table class="kv-table">
+                    <tr>
+                        <th>Nama Berkas</th>
+                        <td class="cell-strong">{{ doc.filename }}</td>
+                    </tr>
+                    <tr>
+                        <th>Pemilik / Penandatangan</th>
+                        <td>{{ user.username }}</td>
+                    </tr>
+                    <tr>
+                        <th>Jumlah Halaman</th>
+                        <td class="cell-num">{{ existing_report.page_count if existing_report else '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>Ukuran Berkas</th>
+                        <td class="cell-num">{{ '%.1f KB'|format((existing_report.pdf_size_bytes or 0) / 1024) }}</td>
+                    </tr>
+                    <tr>
+                        <th>SHA-256 Berkas Saat Ini</th>
+                        <td class="cell-mono">{{ existing_report.file_sha256 if existing_report else '-' }}</td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="how-it-works-heading">
+            <div class="panel-head">
+                <h3 id="how-it-works-heading" class="panel-title">Mekanisme Penandatanganan</h3>
+            </div>
+            <div class="panel-body">
+                <table class="kv-table">
+                    <tr>
+                        <th>Standar PDF</th>
+                        <td>ISO 32000-1 Incremental Update (<span class="cell-mono">/SubFilter /adbe.pkcs7.detached</span>)</td>
+                    </tr>
+                    <tr>
+                        <th>Algoritma Tanda Tangan</th>
+                        <td>RSASSA-PKCS1-v1_5 (RSA-2048 + SHA-256) kustom</td>
+                    </tr>
+                    <tr>
+                        <th>Sertifikat Tersemat</th>
+                        <td>Self-signed X.509 v3 (CN={{ user.username }}) dalam struktur CMS/PKCS#7</td>
+                    </tr>
+                    <tr>
+                        <th>Kompatibilitas</th>
+                        <td>Dapat diverifikasi oleh aplikasi ini serta pembaca PDF pihak ketiga (Poppler <span class="cell-mono">pdfsig</span>, Adobe Acrobat, Okular, LibreOffice).</td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+{% endblock %}

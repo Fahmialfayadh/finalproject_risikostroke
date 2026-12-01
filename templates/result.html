@@ -62,9 +62,9 @@
                     }}</span></div>
         </div>
 
-        <!-- PDF DOWNLOAD FORM -->
-        <div style="margin-top: 30px;">
-            <form action="/download_pdf" method="POST" target="_blank">
+        <!-- PDF DOWNLOAD & SIGN FORMS -->
+        <div style="margin-top: 30px; display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center;">
+            <form action="/download_pdf" method="POST" target="_blank" style="margin: 0;">
                 {% for key, value in data.items() %}
                 <input type="hidden" name="{{ key }}" value="{{ value }}">
                 {% endfor %}
@@ -72,6 +72,16 @@
                     {{ t('download_pdf') }}
                 </button>
             </form>
+            {% if session.get("user_id") %}
+            <form action="/share/documents/save_report" method="POST" style="margin: 0;">
+                {% for key, value in data.items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                <button type="submit" class="submit-btn" style="background: #2563eb; margin-top: 0;">
+                    Simpan &amp; Tanda Tangani PDF
+                </button>
+            </form>
+            {% endif %}
         </div>
     </section>
 

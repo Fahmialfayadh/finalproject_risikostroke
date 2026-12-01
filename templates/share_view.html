@@ -103,9 +103,15 @@
     <div class="panel-body">
         <div class="doc-grid">
             {% for doc in bundle.documents %}
+            {% set is_pdf = doc.filename.lower().endswith('.pdf') or 'pdf' in doc.mime_type.lower() %}
             <div class="doc-item">
                 <div class="doc-info">
-                    <strong class="cell-strong">{{ doc.filename }}</strong>
+                    <div class="inline-bar" style="justify-content: space-between;">
+                        <strong class="cell-strong">{{ doc.filename }}</strong>
+                        {% if is_pdf and doc.get('is_signed') %}
+                        <span class="badge badge--approved">Ditandatangani</span>
+                        {% endif %}
+                    </div>
                     <span class="cell-mono">{{ doc.mime_type }}</span>
                 </div>
                 {% if doc.mime_type.startswith('image/') %}
@@ -116,6 +122,9 @@
                 <div class="inline-bar">
                     <a href="/share/file/{{ req.id }}/{{ loop.index0 }}" target="_blank" class="btn btn--sm btn--secondary">Buka</a>
                     <a href="/share/file/{{ req.id }}/{{ loop.index0 }}?download=1" class="btn btn--sm btn--primary">Unduh</a>
+                    {% if is_pdf %}
+                    <a href="/share/file/{{ req.id }}/{{ loop.index0 }}/verify" class="btn btn--sm btn--secondary">Verifikasi TTD</a>
+                    {% endif %}
                 </div>
             </div>
             {% endfor %}

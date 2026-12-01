@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-container" style="max-width: 1050px;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h2 style="font-size: 2rem; font-weight: 800; color: #1e293b; margin: 0;">Analisis Performa Kriptografi</h2>
+            <p style="color: #64748b; margin-top: 4px; font-size: 0.95rem;">
+                Benchmark komparatif algoritma simetris: <strong>AES-128 (CBC)</strong> vs <strong>DES (CBC)</strong> vs <strong>RC4 (Stream)</strong>
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="/admin" class="btn-secondary" style="padding: 8px 16px; text-decoration: none; border-radius: 8px; font-weight: 600; border: 1px solid #cbd5e1; color: #334155; background: #fff;">
+                &larr; Kembali ke Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stat Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 28px;">
+        <div style="background: #ffffff; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <div style="font-size: 0.82rem; text-transform: uppercase; font-weight: 700; color: #64748b; letter-spacing: 0.5px;">Enkripsi Tercepat</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: #0284c7; margin-top: 4px;">{{ fastest_enc }}</div>
+            <div style="font-size: 0.85rem; color: #64748b; margin-top: 2px;">Latency terendah pada skenario uji</div>
+        </div>
+
+        <div style="background: #ffffff; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <div style="font-size: 0.82rem; text-transform: uppercase; font-weight: 700; color: #64748b; letter-spacing: 0.5px;">Dekripsi Tercepat</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: #10b981; margin-top: 4px;">{{ fastest_dec }}</div>
+            <div style="font-size: 0.85rem; color: #64748b; margin-top: 2px;">Pemulihan plaintext tercepat</div>
+        </div>
+
+        <div style="background: #ffffff; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <div style="font-size: 0.82rem; text-transform: uppercase; font-weight: 700; color: #64748b; letter-spacing: 0.5px;">Ukuran Payload Uji</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: #475569; margin-top: 4px;">{{ payload_size }} B</div>
+            <div style="font-size: 0.85rem; color: #64748b; margin-top: 2px;">{{ iterations }} iterasi pengujian (perf_counter_ns)</div>
+        </div>
+    </div>
+
+    <!-- Configuration & Control Box -->
+    <div style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <form method="POST" action="/admin/benchmark">
+            <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end;">
+                <div style="flex: 1; min-width: 220px;">
+                    <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; color: #334155;">
+                        Skenario Data Input:
+                    </label>
+                    <select name="preset" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.92rem; background: #fff;" onchange="toggleCustomInput(this.value)">
+                        <option value="single" {% if preset == 'single' %}selected{% endif %}>Single Patient Record (~250 B JSON)</option>
+                        <option value="batch10" {% if preset == 'batch10' %}selected{% endif %}>Batch 10 Patient Records (~2.5 KB JSON)</option>
+                        <option value="custom" {% if preset == 'custom' %}selected{% endif %}>Custom Payload Teks / JSON</option>
+                    </select>
+                </div>
+
+                <div style="width: 160px;">
+                    <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; color: #334155;">
+                        Jumlah Iterasi:
+                    </label>
+                    <input type="number" name="iterations" value="{{ iterations }}" min="50" max="3000" step="50"
+                           style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.92rem;">
+                </div>
+
+                <div>
+                    <button type="submit" style="padding: 10px 24px; border-radius: 8px; background: #0f172a; color: #ffffff; border: none; font-weight: 600; cursor: pointer; font-size: 0.92rem;">
+                        &#9654; Jalankan Uji Ulang
+                    </button>
+                </div>
+            </div>
+
+            <div id="custom-payload-area" style="margin-top: 15px; {% if preset != 'custom' %}display: none;{% endif %}">
+                <label style="display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; color: #334155;">
+                    Custom JSON / String Data:
+                </label>
+                <textarea name="custom_payload" rows="4" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 0.85rem;">{{ payload_str }}</textarea>
+            </div>
+        </form>
+    </div>
+
+    <!-- Benchmark Results Table -->
+    <div style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; margin-bottom: 28px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: #1e293b; margin: 0;">Hasil Komparasi Metrik Kriptografi</h3>
+            <span style="font-size: 0.82rem; color: #64748b;">Pengukuran presisi via <code>time.perf_counter_ns()</code></span>
+        </div>
+
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem;">
+                <thead>
+                    <tr style="background: #f1f5f9; color: #475569; font-weight: 600; border-bottom: 1px solid #e2e8f0;">
+                        <th style="padding: 12px 16px;">Algoritma</th>
+                        <th style="padding: 12px 16px;">Tipe / Key</th>
+                        <th style="padding: 12px 16px;">Waktu Enkripsi</th>
+                        <th style="padding: 12px 16px;">Waktu Dekripsi</th>
+                        <th style="padding: 12px 16px;">Ukuran Cipher</th>
+                        <th style="padding: 12px 16px;">Overhead (%)</th>
+                        <th style="padding: 12px 16px;">Throughput</th>
+                        <th style="padding: 12px 16px;">Avalanche (1-bit flip)</th>
+                        <th style="padding: 12px 16px;">Shannon Entropy</th>
+                        <th style="padding: 12px 16px;">Integritas</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in results %}
+                    <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;">
+                        <td style="padding: 14px 16px; font-weight: 700; color: #0f172a;">
+                            {{ r.name }}
+                            {% if r.name == fastest_enc %}
+                                <span style="background: #e0f2fe; color: #0284c7; font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; margin-left: 4px;">FASTEST</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 14px 16px; color: #475569;">
+                            <div>{{ r.type }}</div>
+                            <small style="color: #94a3b8;">{{ r.key_size }}</small>
+                        </td>
+                        <td style="padding: 14px 16px; font-weight: 600; color: #0f172a;">
+                            {{ r.enc_us }} <span style="font-weight: 400; color: #64748b; font-size: 0.82rem;">µs</span>
+                        </td>
+                        <td style="padding: 14px 16px; font-weight: 600; color: #0f172a;">
+                            {{ r.dec_us }} <span style="font-weight: 400; color: #64748b; font-size: 0.82rem;">µs</span>
+                        </td>
+                        <td style="padding: 14px 16px; color: #334155;">
+                            {{ r.ciphertext_bytes }} <span style="font-size: 0.82rem; color: #64748b;">bytes</span>
+                        </td>
+                        <td style="padding: 14px 16px; color: #64748b;">
+                            +{{ r.expansion_pct }}%
+                        </td>
+                        <td style="padding: 14px 16px; font-weight: 600; color: #10b981;">
+                            {{ r.throughput_mbps }} <span style="font-size: 0.82rem; color: #64748b; font-weight: 400;">MB/s</span>
+                        </td>
+                        <td style="padding: 14px 16px;">
+                            <span style="font-weight: 700; color: {% if r.avalanche_pct > 40 %}#166534{% else %}#b45309{% endif %};">
+                                {{ r.avalanche_pct }}%
+                            </span>
+                            <small style="display: block; color: #64748b; font-size: 0.75rem;">(Target: ~50%)</small>
+                        </td>
+                        <td style="padding: 14px 16px; color: #334155;">
+                            <strong>{{ r.entropy }}</strong> <span style="font-size: 0.8rem; color: #64748b;">/ 8.0</span>
+                        </td>
+                        <td style="padding: 14px 16px;">
+                            {% if r.valid %}
+                            <span style="background: #dcfce7; color: #166534; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">
+                                VALID
+                            </span>
+                            {% else %}
+                            <span style="background: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">
+                                FAILED
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Theoretical & Diskrit Math Analysis Box -->
+    <div style="background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: #1e293b; margin-bottom: 14px;">
+            Analisis Komparasi Teoretis & Matematika Diskrit
+        </h3>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; font-size: 0.92rem; color: #334155; line-height: 1.6;">
+            <div style="background: #f8fafc; padding: 16px; border-radius: 8px; border-left: 4px solid #0284c7;">
+                <h4 style="font-weight: 700; color: #0284c7; margin-bottom: 6px;">1. Karakteristik Blok vs Stream</h4>
+                <p>
+                    <strong>RC4</strong> bekerja sebagai <em>Stream Cipher</em> (operasi XOR kontinu berbasis PRGA) tanpa memerlukan padding maupun IV, sehingga sangat cepat pada payload kecil. 
+                    Sebaliknya, <strong>AES</strong> dan <strong>DES</strong> merupakan <em>Block Cipher</em> dalam mode CBC yang membutuhkan padding PKCS#7 dan pembangkitan IV acak per enkripsi.
+                </p>
+            </div>
+
+            <div style="background: #f8fafc; padding: 16px; border-radius: 8px; border-left: 4px solid #10b981;">
+                <h4 style="font-weight: 700; color: #10b981; margin-bottom: 6px;">2. Skalabilitas & Hardware Acceleration</h4>
+                <p>
+                    Pada beban data besar (batch), <strong>AES-128</strong> mendominasi throughput berkat optimasi instruksi mesin (AES-NI) dan ukuran blok 128-bit. 
+                    <strong>DES</strong> memiliki ukuran blok sempit (64-bit) dan struktur Feistel 16 round yang tidak efisien pada prosesor modern 64-bit.
+                </p>
+            </div>
+
+            <div style="background: #f8fafc; padding: 16px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+                <h4 style="font-weight: 700; color: #b45309; margin-bottom: 6px;">3. Rekomendasi Keamanan Klinis</h4>
+                <p>
+                    Untuk rekam medis pasien (<em>Data at Rest</em>), <strong>AES-128</strong> adalah satu-satunya standar industri yang aman. DES rentan terhadap <em>brute-force</em> ($2^{56}$ kombinasi kunci), sedangkan RC4 memiliki kelemahan bias statistik keystream.
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function toggleCustomInput(val) {
+    const customArea = document.getElementById('custom-payload-area');
+    if (val === 'custom') {
+        customArea.style.display = 'block';
+    } else {
+        customArea.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

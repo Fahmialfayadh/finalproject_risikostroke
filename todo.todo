@@ -24,7 +24,7 @@ Di admin_view(id): Dekripsi payload untuk merender seluruh detail data pasien di
 
 Karena struktur tabel lama (StrokeInput dengan 17 kolom terbuka) digantikan oleh tabel baru (stroke_records dan users), hapus file database SQLite lama agar db.create_all() otomatis membuat tabel baru saat aplikasi dijalankan.
 
- ☐ Buat Halaman Benchmark Perbandingan (AES vs DES vs RC4)
+ ✔ Buat Halaman Benchmark Perbandingan (AES vs DES vs RC4)
 
 Ini adalah tujuan utama dari proyek Anda:
 

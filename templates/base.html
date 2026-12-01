@@ -23,9 +23,11 @@
             {% if session.get("user_id") %}
             <a href="/user/history" class="nav-link">Riwayat Saya</a>
             <a href="/share" class="nav-link">Berbagi Data</a>
+            <a href="/share/verify" class="nav-link">Verifikasi PDF</a>
             <a href="/logout" class="nav-link">{{ t('logout') }}</a>
 
             {% else %}
+            <a href="/share/verify" class="nav-link">Verifikasi PDF</a>
             <a href="/login" class="nav-link">{{ t('login') }}</a>
             <a href="/register" class="nav-link">{{ t('register') }}</a>
             {% endif %}

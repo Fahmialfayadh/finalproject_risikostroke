@@ -2,8 +2,11 @@
 {% block content %}
 
 <h2 class="admin-title">Admin Dashboard</h2>
-<div class="admin-topbar">
-    <a href="/admin/logout" class="logout-btn">Logout</a>
+<div class="admin-topbar" style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
+    <a href="/admin/benchmark" style="background: #0f172a; color: #ffffff; padding: 7px 15px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px;">
+        <span>&#9889;</span> Crypto Benchmark
+    </a>
+    <a href="/logout" class="logout-btn">Logout</a>
 </div>
 
 <div class="sort-bar">

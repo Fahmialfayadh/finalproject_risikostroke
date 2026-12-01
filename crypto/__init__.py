@@ -20,3 +20,16 @@ from .operations import (
     encrypt_file,
     decrypt_file,
 )
+from .signature import (
+    PdfSignatureError,
+    PdfSignMetadata,
+    PdfVerificationReport,
+    SingleSignatureVerification,
+    build_self_signed_x509_cert,
+    cert_der_to_pem,
+    public_key_matches_private_key,
+    rsa_sign_pkcs1v15,
+    rsa_verify_pkcs1v15,
+    sign_pdf_bytes,
+    verify_pdf_signatures,
+)

@@ -16,9 +16,11 @@
             <a href="/calculator" class="topbar-link">{{ t('calculator') }}</a>
             {% if session.get("user_id") %}
             <a href="/user/history" class="topbar-link">Riwayat Saya</a>
-            <a href="/share" class="topbar-link is-current">Berbagi Data</a>
+            <a href="/share" class="topbar-link {{ 'is-current' if active_tab != 'verify' else '' }}">Berbagi Data</a>
+            <a href="/share/verify" class="topbar-link {{ 'is-current' if active_tab == 'verify' else '' }}">Verifikasi PDF</a>
             <a href="/logout" class="topbar-link">{{ t('logout') }}</a>
             {% else %}
+            <a href="/share/verify" class="topbar-link is-current">Verifikasi PDF</a>
             <a href="/login" class="topbar-link">{{ t('login') }}</a>
             <a href="/register" class="topbar-link">{{ t('register') }}</a>
             {% endif %}

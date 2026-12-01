@@ -4,9 +4,20 @@
 <div class="page-head">
     <div>
         <h2>Dokumen &amp; Gambar Privat</h2>
-        <p>File dienkripsi dengan AES-CBC dan kuncinya dibungkus Master Key sebelum disimpan.</p>
+        <p>File dienkripsi dengan AES-CBC sebelum disimpan. Dokumen PDF dapat ditandatangani secara digital (embedded PKCS#7) menggunakan kunci privat RSA-2048 Anda.</p>
     </div>
+    <a href="/share/verify" class="btn btn--sm btn--secondary">Verifikasi PDF Lain</a>
 </div>
+
+{% if has_pending_pem %}
+<div class="alert alert--info" role="status">
+    <div>
+        <strong>Private key (.pem) baru siap diunduh.</strong>
+        Unduh dan simpan di perangkat Anda karena kunci privat tidak disimpan di server.
+    </div>
+    <a href="/share/keys/download" class="btn btn--sm btn--primary">Unduh private_key.pem</a>
+</div>
+{% endif %}
 
 <div class="share-grid-asym">
     <section class="panel" aria-labelledby="upload-heading">
@@ -20,7 +31,51 @@
                     <label for="doc-file" class="field-label">Pilih Berkas</label>
                     <input id="doc-file" type="file" name="document" accept="image/*,.pdf,.doc,.docx,.txt" required class="input-control input-control--file">
                 </div>
-                <p class="field-hint">Format yang didukung: gambar, PDF, DOC/DOCX, atau TXT.</p>
+                <p class="field-hint">Format yang didukung: PDF, gambar, DOC/DOCX, atau TXT.</p>
+
+                <label class="checkbox-row">
+                    <input id="sign-now-toggle" type="checkbox" name="sign_now" value="1" onchange="toggleSignOptions(this.checked)">
+                    <span><strong>Tanda tangani PDF langsung saat unggah</strong> (khusus berkas .pdf)</span>
+                </label>
+
+                <div id="sign-now-box" class="sub-box stack-sm" style="display: none;">
+                    {% if not user.public_key %}
+                    <p class="field-hint">Akun Anda belum memiliki pasangan kunci RSA-2048.</p>
+                    <label class="checkbox-row">
+                        <input type="checkbox" name="auto_generate_key" value="1" checked>
+                        <span>Bangkitkan pasangan kunci RSA-2048 otomatis lalu tandatangani PDF ini</span>
+                    </label>
+                    {% else %}
+                    {% if has_pending_pem %}
+                    <label class="checkbox-row">
+                        <input type="checkbox" name="use_session_key" value="1" checked>
+                        <span>Gunakan Private Key sesi yang baru dibangkitkan</span>
+                    </label>
+                    {% endif %}
+                    <div>
+                        <label for="upload-pem-file" class="field-label">Unggah Private Key (.pem)</label>
+                        <input id="upload-pem-file" type="file" name="private_key_file" accept=".pem,.txt" class="input-control input-control--file">
+                    </div>
+                    <div>
+                        <label for="upload-pem-text" class="field-label">Atau tempel teks Private Key (.pem)</label>
+                        <textarea id="upload-pem-text" name="private_key_text" rows="2" class="mono-textarea" placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea>
+                    </div>
+                    {% endif %}
+
+                    <div>
+                        <label for="upload-reason" class="field-label">Alasan Penandatanganan</label>
+                        <input id="upload-reason" type="text" name="reason" value="Dokumen Medis Risiko Stroke Terverifikasi" maxlength="255" class="input-control" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label for="upload-location" class="field-label">Lokasi</label>
+                        <input id="upload-location" type="text" name="location" value="Stroke Risk Calculator Web App" maxlength="120" class="input-control" style="width: 100%;">
+                    </div>
+                    <label class="checkbox-row">
+                        <input type="checkbox" name="visible_stamp" value="1" checked>
+                        <span>Sematkan stempel visual di halaman pertama PDF</span>
+                    </label>
+                </div>
+
                 <button type="submit" class="btn btn--primary btn--full">Enkripsi &amp; Simpan</button>
             </form>
         </div>
@@ -32,7 +87,7 @@
                 Daftar Berkas Tersimpan
                 <span class="count-pill">{{ my_docs|length }}</span>
             </h3>
-            <span class="panel-meta">Terenkripsi</span>
+            <span class="panel-meta">Terenkripsi AES</span>
         </div>
 
         {% if my_docs %}
@@ -41,20 +96,39 @@
                 <thead>
                     <tr>
                         <th>Nama File</th>
+                        <th>Status TTD</th>
                         <th>Diunggah</th>
                         <th class="col-actions">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for doc in my_docs %}
+                    {% set is_pdf = doc.filename.lower().endswith('.pdf') or 'pdf' in doc.mime_type.lower() %}
                     <tr>
                         <td>
                             <span class="cell-strong">{{ doc.filename }}</span>
                             <span class="cell-sub cell-mono">{{ doc.mime_type }}</span>
                         </td>
+                        <td>
+                            {% if is_pdf %}
+                                {% if doc.is_signed %}
+                                <span class="badge badge--approved">Ditandatangani</span>
+                                {% else %}
+                                <span class="badge badge--pending">Belum TTD</span>
+                                {% endif %}
+                            {% else %}
+                            <span class="badge badge--neutral">Non-PDF</span>
+                            {% endif %}
+                        </td>
                         <td class="cell-num cell-muted">{{ doc.created_at.strftime('%Y-%m-%d %H:%M') if doc.created_at else '-' }}</td>
                         <td class="col-actions">
                             <span class="action-group">
+                                {% if is_pdf %}
+                                <a href="/share/documents/{{ doc.id }}/sign" class="link-action">{{ 'Tambah TTD' if doc.is_signed else 'Tanda Tangani' }}</a>
+                                {% if doc.is_signed %}
+                                <a href="/share/documents/{{ doc.id }}/verify" class="link-action">Verifikasi</a>
+                                {% endif %}
+                                {% endif %}
                                 <a href="/share/documents/{{ doc.id }}" target="_blank" class="link-action">Lihat</a>
                                 <a href="/share/documents/{{ doc.id }}?download=1" class="link-action">Unduh</a>
                                 <form method="POST" action="/share/documents/{{ doc.id }}/delete" class="inline-form">
@@ -68,9 +142,18 @@
             </table>
         </div>
         {% else %}
-        <p class="empty-state">Belum ada berkas tersimpan. Unggah dokumen atau gambar medis di panel sebelah kiri untuk ikut dibagikan saat Anda menyetujui akses.</p>
+        <p class="empty-state">Belum ada berkas tersimpan. Unggah dokumen PDF atau gambar medis di panel sebelah kiri. Dokumen PDF dapat ditandatangani secara digital dan ikut dibagikan saat Anda menyetujui akses.</p>
         {% endif %}
     </section>
 </div>
+
+<script>
+function toggleSignOptions(checked) {
+    const box = document.getElementById("sign-now-box");
+    if (box) {
+        box.style.display = checked ? "flex" : "none";
+    }
+}
+</script>
 
 {% endblock %}
