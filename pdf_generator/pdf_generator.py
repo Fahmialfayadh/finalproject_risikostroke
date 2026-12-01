@@ -4,6 +4,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 import io
+from html import escape
 
 # ==========================================
 #  THEME CONFIGURATION (Matches style.css)
@@ -172,7 +173,7 @@ def draw_background(canvas, doc):
     
     canvas.restoreState()
 
-def generate_pdf_report(data, result):
+def generate_pdf_report(data, result, metadata=None):
     """
     Generates PDF byte stream matching result.html
     """
@@ -188,6 +189,11 @@ def generate_pdf_report(data, result):
     
     styles = create_stylesheet()
     elements = []
+    if metadata:
+        elements.append(Paragraph("Application-issued risk assessment", styles['DetailTitle']))
+        for key, value in metadata.items():
+            elements.append(Paragraph(f"{escape(key)}: {escape(str(value))}", styles['TableCell']))
+        elements.append(Spacer(1, 18))
     
     # ==========================
     #  RISK SUMMARY CARD
@@ -196,7 +202,7 @@ def generate_pdf_report(data, result):
     # 1. Header Text inside Card (Title + Subtitle)
     elements.append(Paragraph("Risk Summary", styles['ResultTitle']))
     elements.append(Paragraph("Estimated probability of stroke given the submitted profile.", styles['ResultSubtitle']))
-    elements.append(Paragraph(data['name'], styles['NameBlock']))
+    elements.append(Paragraph(escape(data['name']), styles['NameBlock']))
     
     # 2. Score Section
     prob_text = f"{result['prob']*100:.1f}%"
@@ -307,9 +313,9 @@ def generate_pdf_report(data, result):
         
         row_cells = [
             Paragraph(str(item1[0]), styles['TableCell']),
-            Paragraph(str(item1[1]), styles['TableCell']),
+            Paragraph(escape(str(item1[1])), styles['TableCell']),
             Paragraph(str(item2[0]), styles['TableCell']),
-            Paragraph(str(item2[1]), styles['TableCell'])
+            Paragraph(escape(str(item2[1])), styles['TableCell'])
         ]
         tbl_data.append(row_cells)
     

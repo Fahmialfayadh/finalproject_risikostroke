@@ -5,8 +5,8 @@ import pytest
 from reportlab.pdfgen import canvas
 
 from crypto import generate_rsa_keys
-from pdf_signing.pdf import PDFSignatureError, sign_pdf, verify_pdf
-from pdf_signing.rsa import sign_digest, verify_digest
+from pdf_signing.educational.pdf import PDFSignatureError, sign_pdf, verify_pdf
+from pdf_signing.educational.rsa import sign_digest, verify_digest
 
 
 def test_rsa_signature_verifies_only_original_digest():

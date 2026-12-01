@@ -62,17 +62,15 @@
                     }}</span></div>
         </div>
 
-        <!-- PDF DOWNLOAD FORM -->
-        <div style="margin-top: 30px;">
-            <form action="/download_pdf" method="POST" target="_blank">
-                {% for key, value in data.items() %}
-                <input type="hidden" name="{{ key }}" value="{{ value }}">
-                {% endfor %}
-                <button type="submit" class="submit-btn" style="background: var(--text-main); margin-top: 0;">
-                    {{ t('download_pdf') }}
-                </button>
+        {% if can_issue %}
+        <div style="margin-top:30px">
+            <p>Laporan diterbitkan dan ditandatangani otomatis oleh aplikasi dari pemeriksaan tersimpan. Estimasi ini bukan diagnosis medis.</p>
+            <form action="/assessments/{{ assessment.id }}/reports" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="submit-btn">Unduh laporan resmi</button>
             </form>
         </div>
+        {% endif %}
     </section>
 
     <!-- ============================================ -->

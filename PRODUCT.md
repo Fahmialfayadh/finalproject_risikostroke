@@ -1,16 +1,12 @@
 # Product
 
-## Register
-
-product
-
 ## Users
 
-Registered users (patients, clinicians, or evaluators) using the Stroke Risk Calculator web application to manage stroke risk history, private medical documents, and RSA-encrypted data sharing across accounts.
+Patients manage risk assessments and documents; verified doctors access specifically approved resources during consultations. Administrators verify doctor accounts and review audit metadata.
 
 ## Product Purpose
 
-Provide a privacy-preserving clinical risk estimation and encrypted data-sharing workflow: calculate stroke risk (WOE + Logistic Regression), store encrypted records/files, and share access out-of-band via RSA-2048 key exchange. Success means users can check access status, request or approve data sharing, manage documents, and handle RSA keys quickly with minimal cognitive overhead.
+Provide a healthcare workflow for risk estimates, application-issued signed PDF reports, and scoped patient consent. Patients interact with assessments, reports and permissions. The trusted server manages encryption and signing keys internally; no patient PEM upload/download or manual ciphertext delivery is part of the workflow.
 
 ## Brand Personality
 

@@ -4,5 +4,6 @@ gunicorn==23.0.0
 flask_sqlalchemy==3.1.1
 dotenv==0.9.9
 pycryptodome
-cryptography>=44,<51
+cryptography>=48,<51
 pypdf>=5,<8
+pyHanko==0.38.2

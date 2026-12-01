@@ -16,11 +16,14 @@ def generate_rsa_keys(bits: int = 2048):
 
 
 def _get_master_key(master_key=None) -> str:
-    return (
+    key = (
         master_key
         or os.environ.get("MASTER_KEY")
-        or os.environ.get("ENCRYPTION_KEY", "1234567890123456")
+        or os.environ.get("ENCRYPTION_KEY")
     )
+    if not key:
+        raise CryptoKeyError("Explicit legacy master key required")
+    return key
 
 
 def wrap_key(sym_key: str, master_key=None) -> str:

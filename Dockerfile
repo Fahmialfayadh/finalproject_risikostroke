@@ -66,5 +66,5 @@ RUN mkdir -p /app/instance
 EXPOSE 5000
 
 # Jalankan server menggunakan Gunicorn (WSGI HTTP Server)
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "app:create_app()"]
 

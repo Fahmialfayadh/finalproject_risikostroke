@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-container">
+  <h2>Riwayat Pemeriksaan</h2>
+  <p>Hasil tersimpan sesuai waktu pemeriksaan. Koreksi dilakukan dengan membuat pemeriksaan baru.</p>
+  <a class="nav-link" href="/calculator">Pemeriksaan baru</a>
+  <table class="detail-table">
+    <thead><tr><th>Waktu (UTC)</th><th>Nama</th><th>Estimasi risiko</th><th>Laporan</th></tr></thead>
+    <tbody>{% for item in records %}<tr>
+      <td>{{ item.created_at }}</td><td>{{ item.inputs.name }}</td>
+      <td>{{ (item.result.prob * 100)|round(1) }}%</td>
+      <td><a href="/assessments/{{ item.id }}/view">Lihat hasil &amp; unduh laporan</a></td>
+    </tr>{% else %}<tr><td colspan="4">Belum ada pemeriksaan.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

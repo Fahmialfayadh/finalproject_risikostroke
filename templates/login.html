@@ -19,6 +19,7 @@
         {% endif %}
 
         <form method="POST" action="/login" style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div>
                 <label for="username" class="form-label">{{ t('username') }}</label>
                 <input type="text" id="username" name="username" class="form-input" required autocomplete="username" autofocus>

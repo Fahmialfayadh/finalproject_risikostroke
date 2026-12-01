@@ -24,6 +24,9 @@ stroke_calc/.cargo/
 
 # Environment & logs
 .env
+instance/
+*.pem
+*.kek
 *.log
 
 # Docker

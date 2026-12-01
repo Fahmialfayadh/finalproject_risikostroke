@@ -4,7 +4,7 @@
 
 <div class="page-container">
     <form action="/predict" method="POST">
-        <input type="hidden" name="save" value="yes">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <!-- ============================================ -->
         <!-- SECTION 1: Personal Information             -->

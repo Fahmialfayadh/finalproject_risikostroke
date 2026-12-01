@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-container">
+<h2>Administrasi akun &amp; audit</h2>
+<p>Verifikasi identitas dan referensi profesional dokter sebelum menyetujui akun.</p>
+<table class="detail-table"><thead><tr><th>Dokter</th><th>Referensi profesional</th><th>Status</th><th>Tindakan</th></tr></thead>
+<tbody>{% for doctor in doctors %}<tr><td>{{ doctor.username }}</td><td>{{ doctor.professional_reference }}</td><td>{{ doctor.verification_status }}</td><td>
+{% if doctor.verification_status != 'verified' %}<form method="post" action="/admin/doctors/{{ doctor.id }}/verify"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Verifikasi dokter</button></form>{% endif %}
+</td></tr>{% else %}<tr><td colspan="4">Belum ada akun dokter. Provisioning akun dilakukan operator melalui CLI.</td></tr>{% endfor %}</tbody></table>
+<h3>Audit terbaru</h3>
+<table class="detail-table"><thead><tr><th>Waktu (UTC)</th><th>Aktor</th><th>Aksi</th><th>Hasil</th><th>Request ID</th></tr></thead><tbody>
+{% for event in events %}<tr><td>{{ event.occurred_at }}</td><td>{{ event.actor_id or '—' }}</td><td>{{ event.action }}</td><td>{{ event.outcome }}</td><td>{{ event.request_id }}</td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% endblock %}

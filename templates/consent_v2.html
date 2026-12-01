@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-container">
+<h2>Konsultasi &amp; Persetujuan Akses</h2>
+<p>Berikan akses hanya untuk data yang dipilih, dengan tujuan dan batas waktu yang jelas. Pencabutan akses menghentikan permintaan berikutnya; salinan yang sudah diterima tidak dapat ditarik kembali.</p>
+{% if current_user.role == 'patient' %}
+<section class="section-block">
+<h3>Undang dokter terverifikasi</h3>
+<p>Pilih data yang boleh diminta dokter. Undangan belum memberikan hak membaca data.</p>
+<form method="post" action="/consultations/invitations">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Username dokter <input class="form-input" name="doctor_username" required maxlength="50"></label>
+{% for item in own %}<label class="scope-option"><input type="checkbox" name="resources" value="{{ item.type }}:{{ item.id }}"> {{ item.label }}</label>{% else %}<p>Buat pemeriksaan atau unggah dokumen terlebih dahulu.</p>{% endfor %}
+<button class="submit-btn" type="submit">Kirim undangan konsultasi</button>
+</form>
+</section>
+<section class="section-block">
+<h3>Dokumen pendukung</h3><p>PDF maksimal 5 MiB dan 100 halaman. Dokumen unggahan disimpan sebagai dokumen pasien.</p>
+<form method="post" action="/documents" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="file" name="document" accept="application/pdf" required><button type="submit">Simpan dokumen</button></form>
+{% for item in own if item.type == 'document' %}<p><a href="/documents/{{ item.id }}">{{ item.label }}</a></p>{% endfor %}
+</section>
+{% else %}
+<section class="section-block"><h3>Undangan konsultasi</h3>
+{% for connection in connections %}
+<form method="post" action="/access-requests" class="section-block">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="consultation_id" value="{{ connection.id }}">
+<p>Konsultasi {{ connection.id }} · Pasien #{{ connection.patient_id }}</p>
+{% for item in connection.resources %}<label class="scope-option"><input type="checkbox" name="resources" value="{{ item.type }}:{{ item.id }}"> {{ item.type }} {{ item.id }} · versi {{ item.version }}</label>{% endfor %}
+<label>Tujuan konsultasi <textarea class="form-input" name="purpose" required minlength="3" maxlength="500"></textarea></label>
+<label>Berlaku sampai (UTC, maksimal 30 hari) <input class="form-input" name="requested_expiry" value="{{ default_expiry }}" required></label>
+<label class="scope-option"><input type="checkbox" name="allow_download" value="yes"> Minta izin unduh</label>
+<button class="submit-btn" type="submit">Minta persetujuan pasien</button></form>
+{% else %}<p>Belum ada undangan pasien.</p>{% endfor %}</section>
+{% endif %}
+<section class="section-block"><h3>Permintaan akses</h3>
+{% for item in requests %}<article class="section-block">
+<p><strong>Dokter {{ item.doctor }}</strong> · {{ item.professional_reference }} · {{ item.status }}</p>
+<p>Tujuan: {{ item.purpose }}</p><p>Berlaku sampai: {{ item.requested_expiry }} · Unduh: {{ 'diizinkan' if item.allow_download else 'tidak diizinkan' }}</p>
+<ul>{% for entry in item.resources %}<li>{{ entry.type }} {{ entry.id }} · versi {{ entry.version }}</li>{% endfor %}</ul>
+{% if current_user.role == 'patient' and item.status == 'PENDING' %}
+{% for action, label in [('approve', 'Setujui data yang dipilih'), ('reject', 'Tolak')] %}<form method="post" action="/access-requests/{{ item.id }}/{{ action }}" style="display:inline-block"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ label }}</button></form>{% endfor %}
+{% elif current_user.role == 'doctor' and item.status == 'PENDING' %}
+<form method="post" action="/access-requests/{{ item.id }}/cancel"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Batalkan permintaan</button></form>
+{% endif %}</article>{% else %}<p>Belum ada permintaan akses.</p>{% endfor %}
+</section>
+<section class="section-block"><h3>Akses yang disetujui</h3>
+{% for grant in grants %}<article class="section-block"><p>Dokter {{ grant.doctor }} · {{ grant.status }} · sampai {{ grant.expires_at }} · unduh {{ 'diizinkan' if grant.allow_download else 'tidak diizinkan' }}</p>
+{% if grant.status == 'ACTIVE' %}
+{% for entry in grant.resources %}<p>
+{% if entry.type == 'assessment' %}<a href="/assessments/{{ entry.id }}/view">Lihat pemeriksaan {{ entry.id }}</a>
+{% elif entry.type == 'report' %}<a href="/reports/{{ entry.id }}/view">Lihat laporan {{ entry.id }}</a>{% if grant.allow_download %} · <a href="/reports/{{ entry.id }}/download">Unduh</a>{% endif %}
+{% else %}<a href="/documents/{{ entry.id }}">Lihat dokumen {{ entry.id }}</a>{% if grant.allow_download %} · <a href="/documents/{{ entry.id }}?download=1">Unduh</a>{% endif %}{% endif %}</p>{% endfor %}
+{% if current_user.role == 'patient' %}<form method="post" action="/access-grants/{{ grant.id }}/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Cabut akses</button></form>{% endif %}
+{% endif %}</article>{% else %}<p>Belum ada persetujuan.</p>{% endfor %}
+</section>
+<section class="section-block"><h3>Verifikasi laporan PDF</h3><p>PDF dikirim ke server ini untuk pemeriksaan, diproses sementara, dan tidak disimpan. Tanda tangan membuktikan asal penerbit dan integritas dokumen, bukan diagnosis dokter.</p>
+<form method="post" action="/reports/verify" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="file" name="signed_pdf" accept="application/pdf" required><button type="submit">Verifikasi</button></form>
+</section>
+</div>
+<style>.scope-option {display:block;margin:12px 0;overflow-wrap:anywhere} article p, article li {overflow-wrap:anywhere} textarea {min-height:80px}</style>
+{% endblock %}

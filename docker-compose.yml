@@ -9,8 +9,11 @@ services:
       - "5000:5000"
     env_file:
       - .env
+    environment:
+      KEY_STORE_DIR: /run/stroke-keys
     volumes:
       # Mount folder instance agar database SQLite persisten di host
       - ./instance:/app/instance
+      - ${KEY_STORE_DIR:?Set KEY_STORE_DIR outside the repository}:/run/stroke-keys:ro
     restart: unless-stopped
 

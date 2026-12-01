@@ -1,13 +1,13 @@
-import stroke_calc
-import time
 
 try:
     import stroke_calc
     _calc = stroke_calc.calc
-except ImportError:
+except (ImportError, AttributeError):
     from stroke_model_backup import calc as _calc
 
-# udah pake rust
+MODEL_VERSION = "logistic-woe-v1"
+
+# Preserve the existing model, with the Python fallback when the Rust module is absent.
 def calc(data):
     prob, level, bmi, bins, contrib = _calc(data)
     return prob, level, bmi, bins, contrib

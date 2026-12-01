@@ -1,3 +1,5 @@
+> Historical educational reference. The current v2 workflow uses application-issued reports and scoped consent; see README.md. Manual PEM/ciphertext instructions below are retired.
+
 # Dokumentasi Arsitektur & Alur Key Management (`crypto/`)
 
 Dokumen ini mendokumentasikan arsitektur modul `crypto/` (pendekatan OOP, *inheritance*, dan fungsi operasi) serta alur mekanisme **Assignment 2: Key Management** sebagai kelanjutan dari [`documentation.md`](documentation.md).

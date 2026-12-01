@@ -1,155 +1,76 @@
+"""Regression coverage for the application issuer route replacing manual PEM signing."""
 import io
 import shutil
-import sys
 import subprocess
-import types
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 
-import pytest
-from flask import Flask
 from pypdf import PdfReader
-from reportlab.pdfgen import canvas
-
-if "stroke_calc" not in sys.modules:
-    stroke_calc_stub = types.ModuleType("stroke_calc")
-    stroke_calc_stub.calc = lambda *_args, **_kwargs: None
-    sys.modules["stroke_calc"] = stroke_calc_stub
-
 from db.base import db
-from crypto import generate_rsa_keys
-from models import PrivateDocument, User
-from routes.share import share_bp
+from models import Report, Document
+from tests.helpers import assessment, post, as_user, sample_pdf
 
 
-@pytest.fixture
-def signing_client(tmp_path):
-    app = Flask(
-        __name__,
-        instance_path=str(tmp_path),
-        template_folder="../templates",
-    )
-    app.config.update(
-        SECRET_KEY="test-secret",
-        SQLALCHEMY_DATABASE_URI="sqlite://",
-        SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        TESTING=True,
-    )
-
-    @app.context_processor
-    def inject_test_translation():
-        return {"t": lambda key: key, "lang": "id"}
-
-    db.init_app(app)
-    app.register_blueprint(share_bp)
-
+def test_issued_report_is_trusted_immutable_and_persisted(app, client, accounts):
+    as_user(client, accounts["patient"])
+    item = assessment(client)
+    url = f"/assessments/{item['id']}/reports"
+    issued = post(client, url, {}).get_json()
+    first = client.get(issued['download_url'])
+    assert first.status_code == 200
+    second = post(client, url, {}).get_json()
+    assert second['id'] == issued['id']
+    assert first.data == client.get(second['download_url']).data
+    result = post(client, '/reports/verify', data={'signed_pdf': (io.BytesIO(first.data), 'report.pdf')}).get_json()
+    assert result['status'] == 'VALID_TRUSTED'
+    assert result['timestamp_trusted'] is False
+    text = ''.join(page.extract_text() for page in PdfReader(io.BytesIO(first.data)).pages)
+    assert item['id'] in text and issued['id'] in text and 'logistic-woe-v1' in text
     with app.app_context():
-        db.create_all()
-        user = User(username="pdf-owner", password="unused")
-        db.session.add(user)
-        db.session.commit()
-        user_id = user.id
-
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["user_id"] = user_id
-    yield app, client, user_id
-    with app.app_context():
-        db.session.remove()
-        db.drop_all()
-
-
-def _sample_pdf() -> bytes:
-    buffer = io.BytesIO()
-    pdf_canvas = canvas.Canvas(buffer)
-    pdf_canvas.drawString(72, 720, "Stroke report")
-    pdf_canvas.save()
-    return buffer.getvalue()
-
-
-def test_document_can_be_signed_and_verified(signing_client):
-    app, client, user_id = signing_client
-
-    key_response = client.post("/share/keys/generate")
-    assert key_response.status_code == 200
-    assert b"PRIVATE KEY" in key_response.data
-    with client.session_transaction() as session:
-        assert "pending_pem" not in session
-
-    upload_response = client.post(
-        "/share/documents/upload",
-        data={"document": (io.BytesIO(_sample_pdf()), "report.pdf", "application/pdf")},
-        content_type="multipart/form-data",
-    )
-    assert upload_response.status_code == 302
-    with app.app_context():
-        document = db.session.query(PrivateDocument).filter_by(user_id=user_id).one()
-        document_id = document.id
-
-    sign_response = client.post(
-        f"/share/documents/{document_id}/sign",
-        data={"private_key": (io.BytesIO(key_response.data), "owner_private.pem")},
-        content_type="multipart/form-data",
-    )
-    assert sign_response.status_code == 200
-    assert sign_response.mimetype == "application/pdf"
-    signature_fields = PdfReader(io.BytesIO(sign_response.data)).get_fields() or {}
-    signature_field = next(
-        field["/V"]
-        for field in signature_fields.values()
-        if str(field.get("/FT")) == "/Sig"
-    )
-    assert str(signature_field["/SubFilter"]) == "/adbe.pkcs7.detached"
-
-    pdfsig = shutil.which("pdfsig")
+        assert db.session.query(Report).count() == 1
+        document = db.session.query(Document).one()
+        path = app.config['ENCRYPTED_STORAGE_DIR'] / document.encrypted_storage_ref
+        assert b'%PDF' not in path.read_bytes()
+        assert b'PRIVATE KEY' not in document.envelope.encode()
+    pdfsig = shutil.which('pdfsig')
     if pdfsig:
-        signed_path = Path(app.instance_path) / "signed-for-pdfsig.pdf"
-        signed_path.write_bytes(sign_response.data)
-        external_result = subprocess.run(
-            [pdfsig, str(signed_path)], capture_output=True, text=True, check=False
-        )
-        assert "Signature is Valid" in external_result.stdout + external_result.stderr
-
-    verify_response = client.post(
-        "/share/documents/verify",
-        data={"signed_pdf": (io.BytesIO(sign_response.data), "report_signed.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert verify_response.status_code == 302
-    page_response = client.get("/share/documents")
-    assert b"Tanda tangan valid" in page_response.data
-    assert b"Kunci terdaftar pada akun ini" in page_response.data
-
-    tampered_pdf = sign_response.data.replace(b"/UseNone", b"/UseNonE")
-    assert tampered_pdf != sign_response.data
-    verify_response = client.post(
-        "/share/documents/verify",
-        data={"signed_pdf": (io.BytesIO(tampered_pdf), "tampered.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert verify_response.status_code == 302
-    page_response = client.get("/share/documents")
-    assert b"Tanda tangan tidak valid" in page_response.data
+        path = app.config['ENCRYPTED_STORAGE_DIR'] / 'external-check.pdf'
+        path.write_bytes(first.data)
+        result = subprocess.run([pdfsig, str(path)], capture_output=True, text=True)
+        assert 'Signature is Valid' in result.stdout + result.stderr
 
 
-def test_signing_rejects_a_private_key_from_another_account(signing_client):
-    app, client, user_id = signing_client
-    client.post("/share/keys/generate")
-    client.post(
-        "/share/documents/upload",
-        data={"document": (io.BytesIO(_sample_pdf()), "report.pdf", "application/pdf")},
-        content_type="multipart/form-data",
-    )
+def test_report_rejects_client_payload_and_uploaded_pdf(client, accounts):
+    as_user(client, accounts['patient'])
+    item = assessment(client)
+    url = f"/assessments/{item['id']}/reports"
+    assert post(client, url, {'prob': 0.01}).status_code == 400
+    assert post(client, url, data={'pdf': (io.BytesIO(sample_pdf()), 'fake.pdf')}).status_code == 400
+    for path in ['/share/keys/generate', '/share/keys/download', '/share/documents/1/sign', '/share/unlock/1', '/download_pdf']:
+        assert post(client, path, {}).status_code in (404, 405)
+
+
+def test_report_owner_check_and_admin_cannot_issue(client, accounts):
+    as_user(client, accounts['patient'])
+    item = assessment(client)
+    as_user(client, accounts['other'])
+    assert post(client, f"/assessments/{item['id']}/reports", {}).status_code == 404
+    as_user(client, accounts['admin'])
+    assert post(client, f"/assessments/{item['id']}/reports", {}).status_code == 403
+
+
+def test_concurrent_issuance_returns_single_artifact(app, client, accounts):
+    as_user(client, accounts['patient'])
+    item = assessment(client)
+    def issue(_):
+        local_client = app.test_client()
+        as_user(local_client, accounts['patient'])
+        response = post(local_client, f"/assessments/{item['id']}/reports", {})
+        assert response.status_code == 201, response.data
+        return response.get_json()['id']
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        ids = list(executor.map(issue, range(2)))
+    assert len(set(ids)) == 1
     with app.app_context():
-        document = db.session.query(PrivateDocument).filter_by(user_id=user_id).one()
-        document_id = document.id
-
-    _, unrelated_private_key = generate_rsa_keys(2048)
-    response = client.post(
-        f"/share/documents/{document_id}/sign",
-        data={"private_key": (io.BytesIO(unrelated_private_key.encode("ascii")), "other.pem")},
-        content_type="multipart/form-data",
-    )
-
-    assert response.status_code == 302
-    page_response = client.get("/share/documents")
-    assert b"Private key tidak cocok dengan akun ini" in page_response.data
+        assert db.session.query(Report).count() == 1
+        assert db.session.query(Document).count() == 1
+        assert len(list(app.config['ENCRYPTED_STORAGE_DIR'].glob('*.enc'))) == 1

@@ -21,16 +21,16 @@
             <a href="/calculator" class="nav-link">{{ t('calculator') }}</a>
 
             {% if session.get("user_id") %}
-            <a href="/user/history" class="nav-link">Riwayat Saya</a>
-            <a href="/share" class="nav-link">Berbagi Data</a>
-            <a href="/logout" class="nav-link">{{ t('logout') }}</a>
+            {% if current_user and current_user.role == 'patient' %}<a href='/user/history' class='nav-link'>Riwayat Saya</a>{% endif %}
+            {% if current_user and current_user.role in ['patient', 'doctor'] %}<a href='/share' class='nav-link'>Konsultasi &amp; Akses</a>{% endif %}
+            <form method="post" action="/auth/logout" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-link" type="submit" style="border:0;background:transparent;cursor:pointer">{{ t('logout') }}</button></form>
 
             {% else %}
             <a href="/login" class="nav-link">{{ t('login') }}</a>
             <a href="/register" class="nav-link">{{ t('register') }}</a>
             {% endif %}
 
-            {% if session.get("admin") %}
+            {% if current_user and current_user.role == 'admin' %}
             <a href="/admin" class="nav-link">{{ t('admin_panel') }}</a>
 
             {% endif %}
