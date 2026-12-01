@@ -227,6 +227,16 @@ Kamus multi-bahasa (Indonesia dan Inggris) dikelola di [`assets/messages/message
 ### B. Pembuatan Laporan PDF
 Modul [`pdf_generator/`](file:///home/data/kuliah/rka/matdis/finalproject_risikostroke/finalproject_risikostroke/pdf_generator) menggunakan pustaka ReportLab untuk menghasilkan dokumen ringkasan hasil kalkulasi risiko secara instan tanpa menyimpan file statis di server (*in-memory streaming*).
 
+### C. Tanda Tangan Digital PDF
+PDF yang disimpan pada menu **Dokumen & Gambar** dapat ditandatangani dan diverifikasi dari halaman yang sama.
+
+- **Pasangan kunci**: fitur memakai RSA-2048 dari modul `crypto/operations/key_management.py` yang sudah digunakan untuk berbagi data. Public key tersimpan pada akun; private PEM diunduh langsung saat dibuat dan tidak ditempatkan ke cookie session.
+- **Signing**: aplikasi menghitung SHA-256 atas rentang byte PDF dan membuat tanda tangan RSA PKCS#1 v1.5 dengan operasi modular yang diimplementasikan di `pdf_signing/rsa.py`. `pypdf` menangani struktur PDF; signature disematkan sebagai field `/Sig` dengan `/ByteRange` dan CMS detached pada `/Contents`.
+- **Penanganan private key**: saat signing, pemilik mengunggah file PEM dan server memprosesnya sementara di memori; aplikasi tidak menyimpan PEM itu di database, file upload, atau session. Gunakan hanya melalui HTTPS karena kunci privat dikirim ke server.
+- **Verifikasi**: aplikasi memeriksa cakupan `/ByteRange`, digest SHA-256, struktur CMS, dan tanda tangan RSA. Fingerprint public key di sertifikat dibandingkan dengan public key akun yang sedang masuk.
+- **Alasan desain**: memakai CMS detached dan `/ByteRange` membuat signature berada di PDF dan memberi peluang dikenali pembaca PDF standar. Dokumen awal tetap terenkripsi di penyimpanan; hasil bertanda tangan dikirim sebagai unduhan baru.
+- **Batas kepercayaan**: sertifikat dibuat self-signed, sehingga integritas dapat diverifikasi tetapi pembaca PDF pihak ketiga dapat menampilkan identitas sebagai belum tepercaya. Identitas akun hanya terikat bila fingerprint cocok dengan public key terdaftar. Implementasi RSA buatan tugas ini bersifat edukasional, bukan pengganti library teruji untuk dokumen produksi.
+
 ---
 
 ## 8. Panduan Instalasi & Pengoperasian

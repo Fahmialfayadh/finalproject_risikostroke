@@ -31,6 +31,8 @@ from crypto import (
     wrap_key,
 )
 from models import AccessRequest, PrivateDocument, StrokeRecord, User, db
+from pdf_signing.pdf import PDFSignatureError, sign_pdf, verify_pdf
+from pdf_signing.rsa import public_key_fingerprint, public_pem_from_private
 
 share_bp = Blueprint("share", __name__, url_prefix="/share")
 
@@ -113,6 +115,7 @@ def share_documents():
         active_tab="documents",
         user=user,
         my_docs=my_docs,
+        signature_result=session.pop("signature_result", None),
         msg=session.pop("share_msg", None),
         err=session.pop("share_err", None),
     )
@@ -143,10 +146,17 @@ def generate_keys():
     public_key, private_key = generate_rsa_keys()
     user.public_key = public_key
     db.session.commit()
+    session.pop("pending_pem", None)
 
-    session["pending_pem"] = private_key
-    session["share_msg"] = "Pasangan kunci RSA berhasil dibuat. Segera unduh file .pem Anda."
-    return redirect(url_for("share.share_keys"))
+    response = Response(
+        private_key,
+        mimetype="application/x-pem-file",
+        headers={
+            "Content-Disposition": f"attachment; filename={secure_filename(user.username)}_private.pem",
+            "Cache-Control": "no-store",
+        },
+    )
+    return response
 
 
 @share_bp.route("/keys/download", methods=["GET"])
@@ -200,6 +210,114 @@ def upload_document():
     db.session.commit()
 
     session["share_msg"] = f"File '{doc.filename}' berhasil dienkripsi dan disimpan."
+    return redirect(url_for("share.share_documents"))
+
+
+@share_bp.route("/documents/<int:doc_id>/sign", methods=["POST"])
+def sign_own_document(doc_id):
+    user = _current_user()
+    if not user:
+        return redirect("/login")
+
+    doc = db.session.get(PrivateDocument, doc_id)
+    if not doc or doc.user_id != user.id:
+        return "Dokumen tidak ditemukan", 404
+    if not user.public_key:
+        session["share_err"] = "Buat pasangan kunci RSA terlebih dahulu."
+        return redirect(url_for("share.share_keys"))
+    if not doc.filename.lower().endswith(".pdf"):
+        session["share_err"] = "Hanya dokumen PDF yang dapat ditandatangani."
+        return redirect(url_for("share.share_documents"))
+    if request.content_length and request.content_length > 6 * 1024 * 1024:
+        session["share_err"] = "Unggahan melebihi batas ukuran yang diizinkan."
+        return redirect(url_for("share.share_documents"))
+
+    key_upload = request.files.get("private_key")
+    if not key_upload or not key_upload.filename:
+        session["share_err"] = "Pilih file private key PEM terlebih dahulu."
+        return redirect(url_for("share.share_documents"))
+
+    private_pem = key_upload.stream.read(64 * 1024 + 1)
+    if len(private_pem) > 64 * 1024:
+        session["share_err"] = "File private key terlalu besar."
+        return redirect(url_for("share.share_documents"))
+
+    try:
+        derived_public = public_pem_from_private(private_pem)
+        if public_key_fingerprint(derived_public) != public_key_fingerprint(
+            user.public_key.encode("ascii")
+        ):
+            raise PDFSignatureError("Private key tidak cocok dengan akun ini.")
+
+        encrypted_path = os.path.join(_upload_dir(), doc.encrypted_filepath)
+        if not os.path.isfile(encrypted_path):
+            raise PDFSignatureError("File PDF terenkripsi tidak ditemukan.")
+        with open(encrypted_path, "rb") as encrypted_file:
+            raw_pdf = decrypt_file(encrypted_file.read(), unwrap_key(doc.wrapped_key))
+        if len(raw_pdf) > 5 * 1024 * 1024:
+            raise PDFSignatureError("PDF melebihi batas ukuran 5 MB.")
+
+        signed_pdf = sign_pdf(raw_pdf, private_pem, user.username)
+    except (PDFSignatureError, ValueError, TypeError, OSError, CryptoKeyError) as exc:
+        session["share_err"] = str(exc)
+        return redirect(url_for("share.share_documents"))
+
+    output_name = secure_filename(f"{os.path.splitext(doc.filename)[0]}_signed.pdf")
+    response = send_file(
+        BytesIO(signed_pdf),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=output_name or "signed_document.pdf",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@share_bp.route("/documents/verify", methods=["POST"])
+def verify_document_signature():
+    user = _current_user()
+    if not user:
+        return redirect("/login")
+    if request.content_length and request.content_length > 6 * 1024 * 1024:
+        session["signature_result"] = {
+            "valid": False,
+            "message": "Unggahan melebihi batas ukuran yang diizinkan.",
+        }
+        return redirect(url_for("share.share_documents"))
+
+    uploaded = request.files.get("signed_pdf")
+    if not uploaded or not uploaded.filename:
+        session["signature_result"] = {
+            "valid": False,
+            "message": "Pilih PDF bertanda tangan terlebih dahulu.",
+        }
+        return redirect(url_for("share.share_documents"))
+
+    pdf_data = uploaded.stream.read(5 * 1024 * 1024 + 1)
+    if len(pdf_data) > 5 * 1024 * 1024:
+        session["signature_result"] = {
+            "valid": False,
+            "message": "PDF melebihi batas ukuran 5 MB.",
+        }
+        return redirect(url_for("share.share_documents"))
+
+    try:
+        details = verify_pdf(pdf_data)
+        account_match = bool(
+            user.public_key
+            and public_key_fingerprint(user.public_key.encode("ascii"))
+            == details["fingerprint"]
+        )
+        session["signature_result"] = {
+            "valid": True,
+            "signer": details["signer"],
+            "subject": details["subject"],
+            "fingerprint": details["fingerprint"],
+            "account_match": account_match,
+        }
+    except (PDFSignatureError, ValueError) as exc:
+        session["signature_result"] = {"valid": False, "message": str(exc)}
+
     return redirect(url_for("share.share_documents"))
 
 

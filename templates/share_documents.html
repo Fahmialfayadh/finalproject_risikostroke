@@ -8,6 +8,32 @@
     </div>
 </div>
 
+<section class="panel" aria-labelledby="verify-heading">
+    <div class="panel-head">
+        <h3 id="verify-heading" class="panel-title">Verifikasi Tanda Tangan PDF</h3>
+    </div>
+    <div class="panel-body stack-sm">
+        <form method="POST" action="/share/documents/verify" enctype="multipart/form-data" class="stack-sm">
+            <label for="signed-pdf" class="field-label">Pilih PDF bertanda tangan</label>
+            <input id="signed-pdf" type="file" name="signed_pdf" accept="application/pdf,.pdf" required class="input-control input-control--file">
+            <button type="submit" class="btn btn--secondary">Verifikasi PDF</button>
+        </form>
+        {% if signature_result %}
+        <div class="alert {{ 'alert--info' if signature_result.valid else 'alert--error' }}" role="status">
+            {% if signature_result.valid %}
+            <strong>Tanda tangan valid.</strong>
+            <span>Penandatangan: {{ signature_result.signer }} ({{ signature_result.subject }}).</span>
+            <span>Fingerprint: <code>{{ signature_result.fingerprint }}</code></span>
+            <span>{{ 'Kunci terdaftar pada akun ini.' if signature_result.account_match else 'Kunci tidak cocok dengan public key akun ini.' }}</span>
+            {% else %}
+            <strong>Tanda tangan tidak valid.</strong>
+            <span>{{ signature_result.message }}</span>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</section>
+
 <div class="share-grid-asym">
     <section class="panel" aria-labelledby="upload-heading">
         <div class="panel-head">
@@ -57,6 +83,16 @@
                             <span class="action-group">
                                 <a href="/share/documents/{{ doc.id }}" target="_blank" class="link-action">Lihat</a>
                                 <a href="/share/documents/{{ doc.id }}?download=1" class="link-action">Unduh</a>
+                                {% if doc.filename.lower().endswith('.pdf') %}
+                                <details>
+                                    <summary class="link-action">Tanda tangani PDF</summary>
+                                    <form method="POST" action="/share/documents/{{ doc.id }}/sign" enctype="multipart/form-data" class="stack-sm">
+                                        <label for="private-key-{{ doc.id }}" class="field-label">Private key PEM</label>
+                                        <input id="private-key-{{ doc.id }}" type="file" name="private_key" accept=".pem,application/x-pem-file" required class="input-control input-control--file">
+                                        <button type="submit" class="btn btn--sm btn--primary">Tandatangani &amp; unduh</button>
+                                    </form>
+                                </details>
+                                {% endif %}
                                 <form method="POST" action="/share/documents/{{ doc.id }}/delete" class="inline-form">
                                     <button type="submit" class="link-danger" onclick="return confirm('Hapus dokumen ini?');">Hapus</button>
                                 </form>

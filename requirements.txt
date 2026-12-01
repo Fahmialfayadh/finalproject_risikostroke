@@ -2,5 +2,7 @@ Flask==3.0.3
 reportlab==4.2.0
 gunicorn==23.0.0
 flask_sqlalchemy==3.1.1
-dotenv==0.9.9   
-pycryptodome 
+dotenv==0.9.9
+pycryptodome
+cryptography>=44,<51
+pypdf>=5,<8
