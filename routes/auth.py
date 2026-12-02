@@ -50,11 +50,9 @@ def register():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
+    admin_name = os.environ.get("ADMIN_USERNAME", None)
     if session.get("user_id"):
         return redirect("/calculator")
-
-    admin_name = "sangadmin"
-
     error = None
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -72,7 +70,7 @@ def login():
                 session["username"] = user.username
                 session["admin"] = False
 
-                if user.username == "sangadmin":
+                if user.username == admin_name:
                     session["admin"] = True
                 return redirect("/calculator")
 
